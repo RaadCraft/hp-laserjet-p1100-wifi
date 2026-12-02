@@ -15,6 +15,16 @@
 #define USB_REQ_CLEAR_FEATURE   0x01
 #define USB_FEATURE_EP_HALT     0x00
 
+// The Arduino-ESP32 core builds the USB host library with
+// CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=y. With that option the library
+// cancels enumeration of every device, hubs included, unless this callback
+// returns true. It runs in the host library's context, so it only accepts.
+static bool _enumFilter(const usb_device_desc_t* devDesc, uint8_t* bConfigurationValue) {
+  (void)devDesc;
+  *bConfigurationValue = 1;
+  return true;
+}
+
 UsbPrinter::UsbPrinter()
   : _state(PRINTER_DISCONNECTED),
     _epoch(0), _bytesSent(0),
@@ -38,6 +48,7 @@ bool UsbPrinter::begin(StreamBufferHandle_t stream, volatile bool* jobActive) {
   usb_host_config_t hostConfig = {};
   hostConfig.skip_phy_setup = false;
   hostConfig.intr_flags = ESP_INTR_FLAG_LEVEL1;
+  hostConfig.enum_filter_cb = _enumFilter;
 
   esp_err_t err = usb_host_install(&hostConfig);
   if (err != ESP_OK) {
